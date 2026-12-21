@@ -1,5 +1,6 @@
-const CACHE_NAME = 'rooydad-shell-v1'
-const SHELL = ['/', '/manifest.webmanifest', '/icon.svg']
+const CACHE_NAME = 'rooydad-shell-v2'
+const BASE = '/Cafe-Roydad/'
+const SHELL = [BASE, BASE + 'manifest.webmanifest', BASE + 'icon.svg']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()))
@@ -15,9 +16,9 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then((response) => {
       const copy = response.clone()
-      void caches.open(CACHE_NAME).then((cache) => cache.put('/', copy))
+      void caches.open(CACHE_NAME).then((cache) => cache.put(BASE, copy))
       return response
-    }).catch(() => caches.match('/')))
+    }).catch(() => caches.match(BASE)))
     return
   }
   if (['script', 'style', 'image', 'font'].includes(request.destination)) {
