@@ -19,7 +19,7 @@ export const navigation: Record<Role, NavigationItem[]> = {
     { id: 'expenses', label: 'هزینه‌ها', icon: 'wallet' },
     { id: 'reports', label: 'گزارش‌ها', icon: 'chart' },
     { id: 'employees', label: 'کارکنان', icon: 'users' },
-    { id: 'users', label: 'کاربران و دسترسی', icon: 'shield' },
+    { id: 'users', label: 'کاربران و دسترسی', icon: 'users' },
     { id: 'attendance', label: 'حضور و غیاب', icon: 'clock' },
     { id: 'payroll', label: 'حقوق و دستمزد', icon: 'money' },
     { id: 'settings', label: 'تنظیمات', icon: 'settings' },
