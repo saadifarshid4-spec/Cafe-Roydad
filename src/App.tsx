@@ -88,13 +88,15 @@ function App() {
       ['payroll', role === 'admin' ? supabase.from('payroll').select('*, employees(full_name)').order('pay_period', { ascending: false }) : Promise.resolve({ data: [], error: null })],
       ['profiles', role === 'admin' ? supabase.from('profiles').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [], error: null })],
     ] as const
+    const loadErrors: string[] = []
     const values = await Promise.all(tablesToLoad.map(async ([key, request]) => {
       const result = await request
-      if (result.error) { console.error('Load ' + key, result.error); return [key, []] as const }
+      if (result.error) { console.error('Load ' + key, result.error); loadErrors.push(key + ': ' + result.error.message); return [key, []] as const }
       return [key, result.data ?? []] as const
     }))
     setDbData(Object.fromEntries(values) as typeof dbData)
     setDataLoading(false)
+    if (loadErrors.length) notifyError('بارگیری بعضی اطلاعات ناموفق بود: ' + loadErrors.join(' | '))
   }
 
   useEffect(() => { if (session && !authLoading) void refreshData() }, [session, role, authLoading])
