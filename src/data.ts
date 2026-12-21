@@ -28,6 +28,7 @@ export const navigation: Record<Role, NavigationItem[]> = {
     { id: 'dashboard', label: 'میز کار من', icon: 'grid' },
     { id: 'tables', label: 'میزها', icon: 'table' },
     { id: 'orders', label: 'سفارش‌ها', icon: 'receipt' },
+    { id: 'invoices', label: 'فاکتورها', icon: 'file' },
     { id: 'menu', label: 'منوی کافه', icon: 'cup' },
   ],
   kitchen: [
