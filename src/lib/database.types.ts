@@ -576,6 +576,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      adjust_inventory_stock: {
+        Args: { p_delta: number; p_item_id: string; p_note?: string | null }
+        Returns: undefined
+      }
       create_customer_order: {
         Args: { p_product_id: string; p_quantity?: number }
         Returns: string
