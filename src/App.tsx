@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode, FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
@@ -6,15 +6,11 @@ import AuthScreen from './AuthScreen'
 import Icon from './Icon'
 import {
   employees,
-  expenses,
   formatMoney,
-  inventory,
   navigation,
   orders,
   pageTitles,
-  products,
   roleLabels,
-  tables,
 } from './data'
 import type { PageId, Role } from './types'
 
@@ -141,18 +137,18 @@ function App() {
         <header className="topbar"><div className="topbar-heading"><button className="icon-button menu-toggle" aria-label="باز کردن منو" onClick={() => setMenuOpen(true)}><Icon name="grid" /></button><div className="breadcrumbs"><span>روی‌داد</span><b>/</b><strong>{title}</strong></div></div><div className="topbar-actions"><label className="search-box"><Icon name="search" size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جستجو در پنل..." aria-label="جستجو" /><kbd>⌘ K</kbd></label><button className="icon-button notification-button" aria-label="اعلان‌ها" onClick={() => notify('اعلان جدیدی ندارید')}><Icon name="bell" size={20} /><i /></button><span className="topbar-date">{new Date().toLocaleDateString('fa-IR')}</span></div></header>
         <div className="page-content">
           {dataLoading && <div style={{ color: '#8e6748', fontSize: 12, marginBottom: 12 }}>در حال دریافت اطلاعات ذخیره‌شده…</div>}
-          {page === 'dashboard' && <Dashboard role={role} setPage={setPage} period={selectedPeriod} setPeriod={setSelectedPeriod} notify={notify} />}
+          {page === 'dashboard' && <Dashboard role={role} setPage={setPage} period={selectedPeriod} setPeriod={setSelectedPeriod} notify={notify} rows={dbData.products} categories={dbData.categories} onRefresh={refreshData} />}
           {page === 'products' && <Products query={query} onCreate={openCreate} notify={notify} rows={dbData.products} categories={dbData.categories} onRefresh={refreshData} customerMode={false} />}
           {page === 'categories' && <Categories onCreate={openCreate} notify={notify} rows={dbData.categories} products={dbData.products} onRefresh={refreshData} />}
           {page === 'tables' && <Tables onCreate={openCreate} notify={notify} rows={dbData.tables} />}
           {page === 'orders' && <Orders query={query} setQuery={setQuery} onCreate={openCreate} notify={notify} rows={dbData.orders} onRefresh={refreshData} />}
           {page === 'invoices' && <Invoices query={query} setQuery={setQuery} notify={notify} rows={dbData.orders} />}
           {page === 'inventory' && <Inventory notify={notify} rows={dbData.inventory} onRefresh={refreshData} />}
-          {page === 'expenses' && <Expenses onCreate={openCreate} notify={notify} rows={dbData.expenses} />}
+          {page === 'expenses' && <Expenses onCreate={openCreate} rows={dbData.expenses} />}
           {page === 'reports' && <Reports period={selectedPeriod} setPeriod={setSelectedPeriod} notify={notify} />}
-          {page === 'employees' && <Employees onCreate={openCreate} notify={notify} rows={dbData.employees} />}
+          {page === 'employees' && <Employees onCreate={openCreate} rows={dbData.employees} />}
           {page === 'attendance' && <Attendance notify={notify} rows={dbData.attendance} onRefresh={refreshData} />}
-          {page === 'payroll' && <Payroll notify={notify} rows={dbData.payroll} />}
+          {page === 'payroll' && <Payroll rows={dbData.payroll} />}
           {page === 'settings' && <Settings notify={notify} />}
           {page === 'menu' && <Products query={query} onCreate={openCreate} notify={notify} rows={dbData.products} categories={dbData.categories} onRefresh={refreshData} customerMode />}
           {page === 'my-orders' && <CustomerOrders notify={notify} rows={dbData.orders} />}
@@ -198,8 +194,8 @@ function MetricCard({ label, value, change, icon, tone = 'brown', data }: { labe
   )
 }
 
-function Dashboard({ role, setPage, period, setPeriod, notify }: { role: Role; setPage: (page: PageId) => void; period: string; setPeriod: (period: string) => void; notify: (message: string) => void }) {
-  if (role === 'customer') return <Products query="" onCreate={() => notify('برای ثبت سفارش، لطفاً با میزبان کافه صحبت کنید.')} notify={notify} customerMode />
+function Dashboard({ role, setPage, period, setPeriod, notify, rows, categories, onRefresh }: { role: Role; setPage: (page: PageId) => void; period: string; setPeriod: (period: string) => void; notify: (message: string) => void; rows: any[]; categories: any[]; onRefresh: () => Promise<void> }) {
+  if (role === 'customer') return <Products query="" onCreate={() => notify('از منوی کافه انتخاب کنید.')} notify={notify} customerMode rows={rows} categories={categories} onRefresh={onRefresh} />
 
   const isKitchen = role === 'kitchen'
   const isWaiter = role === 'waiter'
@@ -333,14 +329,14 @@ function Inventory({notify,rows,onRefresh}:{notify:(m:string)=>void;rows:any[];o
  const adjust=async(r:any,d:number)=>{const q=Number(r.quantity)+d;if(q<0)return;const {error}=await supabase.from('inventory_items').update({quantity:q}).eq('id',r.id);if(error)notify(error.message);else{await supabase.from('inventory_movements').insert({item_id:r.id,movement_type:d>0?'in':'out',quantity:Math.abs(d),note:'اصلاح موجودی'});await onRefresh()}};
  return <><PageHeading eyebrow="مدیریت کافه" title="انبار و موجودی" description="مواد اولیه و مقدار موجودی را ثبت کن." action={<Button icon="plus" onClick={()=>setAdding(!adding)}>ثبت کالای جدید</Button>}/>{adding&&<form className="panel" style={{padding:16,display:'grid',gap:9}} onSubmit={add}><input required value={name} onChange={e=>setName(e.target.value)} placeholder="نام کالا"/><input required type="number" min="0" step="0.01" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="موجودی"/><input value={unit} onChange={e=>setUnit(e.target.value)} placeholder="واحد"/><input type="number" min="0" value={minimum} onChange={e=>setMinimum(e.target.value)} placeholder="حداقل موجودی"/><input type="number" min="0" value={cost} onChange={e=>setCost(e.target.value)} placeholder="قیمت واحد"/><Button type="submit">ذخیره کالا</Button></form>}<div className="inventory-summary"><MetricCard label="اقلام انبار" value={`${rows.length} قلم`} change="ثبت‌شده" icon="box" data="M0 29 C13 17 20 23 31 16 S52 19 64 10 78 12 90 4"/><MetricCard label="موجودی کم" value={`${rows.filter(x=>Number(x.quantity)<=Number(x.min_quantity)).length} قلم`} change="نیاز به خرید" icon="clock" tone="orange" data="M0 23 C13 27 18 12 32 18 S52 8 65 13 80 8 90 5"/><MetricCard label="ارزش موجودی" value={formatMoney(rows.reduce((s,x)=>s+Number(x.quantity)*Number(x.unit_cost),0))} change="تخمینی" icon="wallet" tone="green" data="M0 29 C12 20 21 26 34 15 S52 19 63 12 77 14 90 4"/></div><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>کالا</th><th>موجودی</th><th>حداقل</th><th>ارزش واحد</th><th>وضعیت</th><th>تغییر</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.quantity} {r.unit}</td><td>{r.min_quantity}</td><td>{formatMoney(Number(r.unit_cost))}</td><td><Status state={Number(r.quantity)<=Number(r.min_quantity)?'رو به اتمام':'مناسب'}/></td><td><button className="row-action" onClick={()=>void adjust(r,1)}>+</button><button className="row-action" onClick={()=>void adjust(r,-1)}>−</button></td></tr>)}</tbody></table></div></section></>
 }
-function Expenses({onCreate,notify,rows}:{onCreate:()=>void;notify:(m:string)=>void;rows:any[]}) {
+function Expenses({onCreate,rows}:{onCreate:()=>void;rows:any[]}) {
  return <><PageHeading eyebrow="امور مالی" title="هزینه‌ها" description="هزینه‌های واقعی کافه." action={<Button icon="plus" onClick={onCreate}>ثبت هزینه</Button>}/><div className="expense-total panel"><span className="metric-icon metric-orange"><Icon name="wallet"/></span><div><small>مجموع هزینه‌ها</small><strong>{formatMoney(rows.reduce((s,x)=>s+Number(x.amount),0))}</strong></div></div><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>عنوان</th><th>دسته‌بندی</th><th>تاریخ</th><th>مبلغ</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.title}</td><td>{r.category||'—'}</td><td>{new Date(r.expense_date).toLocaleDateString('fa-IR')}</td><td>{formatMoney(Number(r.amount))}</td></tr>)}</tbody></table></div></section></>
 }
 function Reports({ period, setPeriod, notify }: { period: string; setPeriod: (period: string) => void; notify: (message: string) => void }) {
   return <><PageHeading eyebrow="بینش کافه" title="گزارش‌ها" description="عملکرد کافه را بررسی کن و تصمیم‌های بهتری بگیر." action={<div className="period-picker"><button className="period-current" onClick={() => setPeriod(period === 'این ماه' ? 'این هفته' : 'این ماه')}>{period}<span>⌄</span></button><Button variant="secondary" icon="download" onClick={() => notify('گزارش آماده دریافت است.')}>خروجی گزارش</Button></div>} /><div className="metrics-grid"><MetricCard label="فروش کل" value="۱۸۶,۴۵۰,۰۰۰" change="۱۴٫۲٪" icon="wallet" data="M0 29 C15 21 21 24 33 14 S53 20 63 9 77 12 90 3" /><MetricCard label="تعداد سفارش" value="۷۴۲ سفارش" change="۸٫۶٪" icon="receipt" tone="orange" data="M0 26 C12 23 22 12 34 16 S52 20 62 11 78 13 90 4" /><MetricCard label="میانگین سفارش" value="۲۵۱,۰۰۰" change="۵٫۳٪" icon="chart" tone="green" data="M0 27 C13 19 21 22 33 16 S50 21 62 11 78 12 90 3" /><MetricCard label="مشتری‌های جدید" value="۱۲۸ نفر" change="۱۸٫۴٪" icon="users" tone="blue" data="M0 27 C13 25 22 13 33 18 S52 18 64 9 78 12 90 3" /></div><div className="report-grid"><section className="panel sales-panel"><div className="panel-heading"><div><h2>روند فروش</h2><p>مقایسه فروش در روزهای هفته</p></div></div><SalesChart /></section><section className="panel popular-panel"><div className="panel-heading"><div><h2>ترکیب فروش</h2><p>بر اساس دسته‌بندی محصول</p></div></div><div className="category-chart"><div className="donut"><span><strong>۷۴۲</strong><small>سفارش</small></span></div><div className="donut-legend"><span><i className="dot-coffee" />قهوه گرم <b>۴۲٪</b></span><span><i className="dot-dessert" />کیک و دسر <b>۲۶٪</b></span><span><i className="dot-cold" />قهوه سرد <b>۱۸٪</b></span><span><i className="dot-other" />سایر <b>۱۴٪</b></span></div></div></section></div></>
 }
 
-function Employees({onCreate,notify,rows}:{onCreate:()=>void;notify:(m:string)=>void;rows:any[]}) {
+function Employees({onCreate,rows}:{onCreate:()=>void;rows:any[]}) {
  return <><PageHeading eyebrow="تیم روی‌داد" title="کارکنان" description="اطلاعات ثبت‌شده همکاران." action={<Button icon="plus" onClick={onCreate}>افزودن همکار</Button>}/><div className="employee-summary"><MetricCard label="اعضای تیم" value={`${rows.length} نفر`} change="ثبت‌شده" icon="users" data="M0 28 C12 22 19 24 32 14 S51 19 64 11 76 13 90 4"/><MetricCard label="فعال" value={`${rows.filter(x=>x.is_active).length} نفر`} change="همکار فعال" icon="clock" tone="green" data="M0 26 C13 22 22 12 34 18 S53 10 64 12 78 6 90 3"/><MetricCard label="غیرفعال" value={`${rows.filter(x=>!x.is_active).length} نفر`} change="غیرفعال" icon="file" tone="orange" data="M0 8 C12 14 22 23 33 17 S52 14 62 20 77 15 90 9"/></div><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>نام</th><th>سمت</th><th>تلفن</th><th>حقوق</th><th>وضعیت</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.full_name}</td><td>{r.job_title||'—'}</td><td>{r.phone||'—'}</td><td>{formatMoney(Number(r.salary))}</td><td><Status state={r.is_active?'فعال':'غیرفعال'}/></td></tr>)}</tbody></table></div></section></>
 }
 function Attendance({notify,rows,onRefresh}:{notify:(m:string)=>void;rows:any[];onRefresh:()=>Promise<void>}) {
@@ -349,7 +345,7 @@ function Attendance({notify,rows,onRefresh}:{notify:(m:string)=>void;rows:any[];
  const checkIn=async()=>{if(!employeeId){notify('همکار را انتخاب کنید.');return}const {error}=await supabase.from('attendance').insert({employee_id:employeeId});if(error)notify(error.message);else{notify('ورود ثبت شد.');await onRefresh()}};
  return <><PageHeading eyebrow="تیم روی‌داد" title="حضور و غیاب" description="ثبت ورود و مشاهده سوابق."/><div className="attendance-banner"><span className="attendance-date">{new Date().toLocaleDateString('fa-IR')}</span><select value={employeeId} onChange={e=>setEmployeeId(e.target.value)}><option value="">انتخاب همکار</option>{staff.map(s=><option key={s.id} value={s.id}>{s.full_name}</option>)}</select><Button onClick={()=>void checkIn()}>ثبت ورود</Button></div><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>همکار</th><th>تاریخ</th><th>ورود</th><th>خروج</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.employees?.full_name||'—'}</td><td>{new Date(r.work_date).toLocaleDateString('fa-IR')}</td><td>{r.check_in?new Date(r.check_in).toLocaleTimeString('fa-IR'):'—'}</td><td>{r.check_out?new Date(r.check_out).toLocaleTimeString('fa-IR'):'—'}</td></tr>)}</tbody></table></div></section></>
 }
-function Payroll({notify,rows}:{notify:(m:string)=>void;rows:any[]}) {
+function Payroll({rows}:{rows:any[]}) {
  const total=rows.reduce((s,r)=>s+Number(r.base_amount)+Number(r.bonus)-Number(r.deductions),0);
  return <><PageHeading eyebrow="امور مالی" title="حقوق و دستمزد" description="حقوق ثبت‌شده کارکنان."/><div className="payroll-hero panel"><span className="payroll-icon"><Icon name="money"/></span><div><small>مجموع حقوق دوره‌های ثبت‌شده</small><strong>{formatMoney(total)}</strong></div></div><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>همکار</th><th>دوره</th><th>حقوق پایه</th><th>پاداش</th><th>کسورات</th><th>پرداختی</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.employees?.full_name||'—'}</td><td>{new Date(r.pay_period).toLocaleDateString('fa-IR')}</td><td>{formatMoney(Number(r.base_amount))}</td><td>{formatMoney(Number(r.bonus))}</td><td>{formatMoney(Number(r.deductions))}</td><td>{formatMoney(Number(r.paid_amount))}</td></tr>)}</tbody></table></div></section></>
 }
