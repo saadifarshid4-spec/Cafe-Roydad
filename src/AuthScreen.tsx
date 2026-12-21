@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { CSSProperties, FormEvent } from 'react'
 import { supabase } from './lib/supabase'
 
 export default function AuthScreen() {
@@ -11,7 +12,7 @@ export default function AuthScreen() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setBusy(true); setError(''); setMessage('')
     try {
@@ -32,7 +33,7 @@ export default function AuthScreen() {
     } finally { setBusy(false) }
   }
 
-  const field: React.CSSProperties = { width: '100%', padding: '13px 14px', border: '1px solid #e8e1d9', borderRadius: 9, background: '#fff', fontSize: 14, boxSizing: 'border-box' }
+  const field: CSSProperties = { width: '100%', padding: '13px 14px', border: '1px solid #e8e1d9', borderRadius: 9, background: '#fff', fontSize: 14, boxSizing: 'border-box' }
   return <main dir="rtl" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 20, background: '#f6f3ef', fontFamily: 'inherit' }}>
     <section style={{ width: 'min(100%, 410px)', padding: 28, borderRadius: 18, background: '#fff', boxShadow: '0 12px 40px #4a352015' }}>
       <div style={{ textAlign: 'center', marginBottom: 25 }}>
