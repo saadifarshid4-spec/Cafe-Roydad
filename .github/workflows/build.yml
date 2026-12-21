@@ -10,10 +10,6 @@ concurrency:
   group: cafe-roydad-${{ github.ref }}
   cancel-in-progress: true
 
-concurrency:
-  group: cafe-roydad-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-latest
