@@ -7,6 +7,7 @@ Project ref: `aubensrvvnzkewjitcaz`
 - `20261220204855_create_cafe_management_schema` — base cafe tables and initial policies.
 - `20261221084428_secure_cafe_app_and_persist_settings` — private role-check helpers, hardened RLS policies, cafe settings, order RPCs, and first-admin bootstrap.
 - `20261221084439_remove_redundant_unique_indexes` — removes duplicate indexes; the original unique constraints remain.
+- `20261221084658_restrict_catalog_inventory_and_payment_roles` — limits catalog edits to administrators, inventory edits to administrators/kitchen, and payments to administrators/waiters.
 
 ## Public schema
 
