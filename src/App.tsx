@@ -5,7 +5,6 @@ import { supabase } from './lib/supabase'
 import AuthScreen from './AuthScreen'
 import Icon from './Icon'
 import {
-  employees,
   formatMoney,
   navigation,
   orders,
@@ -138,7 +137,7 @@ function App() {
           {page === 'dashboard' && <Dashboard role={role} setPage={setPage} period={selectedPeriod} setPeriod={setSelectedPeriod} notify={notify} rows={dbData.products} categories={dbData.categories} onRefresh={refreshData} />}
           {page === 'products' && <Products query={query} onCreate={openCreate} notify={notify} rows={dbData.products} categories={dbData.categories} onRefresh={refreshData} customerMode={false} />}
           {page === 'categories' && <Categories onCreate={openCreate} notify={notify} rows={dbData.categories} products={dbData.products} onRefresh={refreshData} />}
-          {page === 'tables' && <Tables onCreate={openCreate} notify={notify} rows={dbData.tables} onRefresh={refreshData} />}
+          {page === 'tables' && <Tables notify={notify} rows={dbData.tables} onRefresh={refreshData} />}
           {page === 'orders' && <Orders query={query} setQuery={setQuery} onCreate={openCreate} notify={notify} rows={dbData.orders} onRefresh={refreshData} />}
           {page === 'invoices' && <Invoices query={query} setQuery={setQuery} notify={notify} rows={dbData.orders} />}
           {page === 'inventory' && <Inventory notify={notify} rows={dbData.inventory} onRefresh={refreshData} />}
@@ -149,7 +148,7 @@ function App() {
           {page === 'payroll' && <Payroll rows={dbData.payroll} />}
           {page === 'settings' && <Settings notify={notify} />}
           {page === 'menu' && <Products query={query} onCreate={openCreate} notify={notify} rows={dbData.products} categories={dbData.categories} onRefresh={refreshData} customerMode />}
-          {page === 'my-orders' && <CustomerOrders notify={notify} rows={dbData.orders} />}
+          {page === 'my-orders' && <CustomerOrders rows={dbData.orders} />}
         </div>
         <footer className="page-footer"><span>روی‌داد، حال خوب هر روز</span><span>نسخه آنلاین</span></footer>
       </main>
@@ -296,7 +295,7 @@ function Categories({onCreate,notify,rows,products:productRows,onRefresh}:{onCre
  const toggle=async(r:any)=>{const {error}=await supabase.from('categories').update({is_active:!r.is_active}).eq('id',r.id);if(error)notify(error.message);else await onRefresh()};
  return <><PageHeading eyebrow="مدیریت منو" title="دسته‌بندی‌ها" description="دسته‌بندی محصولات کافه." action={<Button icon="plus" onClick={onCreate}>دسته‌بندی جدید</Button>}/>{!rows.length?<div className="panel" style={{padding:24}}>دسته‌بندی ثبت نشده است.</div>:<div className="category-grid">{rows.map((r,i)=><article className="category-card" key={r.id}><div className={`category-art category-${['coffee','ice','cake','breakfast','tea'][i%5]}`}><span>{['☕','🧊','🍰','🥐','🍵'][i%5]}</span><button className="product-more" onClick={()=>void toggle(r)}><Icon name="dots"/></button></div><div className="category-details"><div><h3>{r.name}</h3><span>{productRows.filter(p=>p.category_id===r.id).length} محصول · {r.is_active?'فعال':'غیرفعال'}</span></div><button className="icon-button" onClick={()=>void toggle(r)}>✓</button></div></article>)}</div>}</>
 }
-function Tables({onCreate,notify,rows,onRefresh}:{onCreate:()=>void;notify:(m:string)=>void;rows:any[];onRefresh:()=>Promise<void>}) {
+function Tables({notify,rows,onRefresh}:{notify:(m:string)=>void;rows:any[];onRefresh:()=>Promise<void>}) {
  const [adding,setAdding]=useState(false),[number,setNumber]=useState(''),[capacity,setCapacity]=useState('2');
  const add=async(e:FormEvent)=>{e.preventDefault();const {error}=await supabase.from('cafe_tables').insert({table_number:number,capacity:Number(capacity),status:'available'});if(error)notify(error.message);else{setAdding(false);setNumber('');notify('میز جدید ثبت شد.');await onRefresh()}};
  const cycle=async(r:any)=>{const status=r.status==='available'?'occupied':r.status==='occupied'?'reserved':'available';const {error}=await supabase.from('cafe_tables').update({status}).eq('id',r.id);if(error)notify(error.message);else{notify('وضعیت میز ذخیره شد.');await onRefresh()}};
@@ -356,7 +355,7 @@ function Settings({notify}:{notify:(m:string)=>void}) {
  const change=(key:keyof typeof form,value:string)=>setForm(v=>({...v,[key]:value}));
  return <><PageHeading eyebrow="مدیریت کافه" title="تنظیمات" description="اطلاعات پایه کافه را ذخیره کن."/><section className="panel settings-panel"><form onSubmit={save}><div className="settings-title"><h2>اطلاعات کافه</h2><p>این اطلاعات در سامانه نگهداری می‌شوند.</p></div><div className="settings-form"><label>نام کافه<input required value={form.cafe_name} onChange={e=>change('cafe_name',e.target.value)}/></label><label>شماره تماس<input value={form.phone} onChange={e=>change('phone',e.target.value)}/></label><label>نشانی<textarea value={form.address} onChange={e=>change('address',e.target.value)}/></label><label>ساعت کاری<input value={form.opening_hours} onChange={e=>change('opening_hours',e.target.value)}/></label></div><div className="settings-footer"><small>{loading?'در حال دریافت…':'اطلاعات در پایگاه داده ذخیره می‌شود.'}</small><Button type="submit">{saving?'در حال ذخیره…':'ذخیره تغییرات'}</Button></div></form></section></>
 }
-function CustomerOrders({notify,rows}:{notify:(m:string)=>void;rows:any[]}) {
+function CustomerOrders({rows}:{rows:any[]}) {
  const mine=rows;
  const labels:Record<string,string>={pending:'ثبت شده',preparing:'در حال آماده‌سازی',ready:'آماده تحویل',completed:'تکمیل شده',cancelled:'لغو شده'};
  return <><PageHeading eyebrow="روی‌داد برای شما" title="سفارش‌های من" description="وضعیت سفارش‌های ثبت‌شده."/><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>شماره</th><th>اقلام</th><th>مبلغ</th><th>وضعیت</th><th>تاریخ</th></tr></thead><tbody>{mine.map(o=><tr key={o.id}><td>#{o.order_number}</td><td>{(o.order_items||[]).map((i:any)=>i.product_name+' × '+i.quantity).join('، ')}</td><td>{formatMoney(Number(o.total))}</td><td><Status state={labels[o.status]||o.status}/></td><td>{new Date(o.created_at).toLocaleDateString('fa-IR')}</td></tr>)}</tbody></table></div>{!mine.length&&<p style={{padding:20}}>هنوز سفارشی ثبت نکرده‌اید. از منوی کافه انتخاب کنید.</p>}</section></>
