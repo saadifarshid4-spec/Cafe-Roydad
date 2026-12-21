@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "کافه روی‌داد",
+  "short_name": "روی‌داد",
+  "description": "سامانه مدیریت و سفارش کافه روی‌داد",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f3ef",
+  "theme_color": "#8e6748",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
