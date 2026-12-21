@@ -1,4 +1,5 @@
 name: Build Android APK
+run-name: Build Cafe Roydad Android APK
 
 on:
   workflow_dispatch:
@@ -19,6 +20,7 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
