@@ -7,7 +7,6 @@ import Icon from './Icon'
 import {
   formatMoney,
   navigation,
-  orders,
   pageTitles,
   roleLabels,
 } from './data'
@@ -134,7 +133,7 @@ function App() {
         <header className="topbar"><div className="topbar-heading"><button className="icon-button menu-toggle" aria-label="باز کردن منو" onClick={() => setMenuOpen(true)}><Icon name="grid" /></button><div className="breadcrumbs"><span>روی‌داد</span><b>/</b><strong>{title}</strong></div></div><div className="topbar-actions"><label className="search-box"><Icon name="search" size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جستجو در پنل..." aria-label="جستجو" /><kbd>⌘ K</kbd></label><button className="icon-button notification-button" aria-label="اعلان‌ها" onClick={() => notify('اعلان جدیدی ندارید')}><Icon name="bell" size={20} /><i /></button><span className="topbar-date">{new Date().toLocaleDateString('fa-IR')}</span></div></header>
         <div className="page-content">
           {dataLoading && <div style={{ color: '#8e6748', fontSize: 12, marginBottom: 12 }}>در حال دریافت اطلاعات ذخیره‌شده…</div>}
-          {page === 'dashboard' && <Dashboard role={role} setPage={setPage} period={selectedPeriod} setPeriod={setSelectedPeriod} notify={notify} rows={dbData.products} categories={dbData.categories} onRefresh={refreshData} />}
+          {page === 'dashboard' && <Dashboard role={role} setPage={setPage} period={selectedPeriod} setPeriod={setSelectedPeriod} notify={notify} data={dbData} />}
           {page === 'products' && <Products query={query} onCreate={openCreate} notify={notify} rows={dbData.products} categories={dbData.categories} onRefresh={refreshData} customerMode={false} />}
           {page === 'categories' && <Categories onCreate={openCreate} notify={notify} rows={dbData.categories} products={dbData.products} onRefresh={refreshData} />}
           {page === 'tables' && <Tables notify={notify} rows={dbData.tables} onRefresh={refreshData} />}
@@ -191,73 +190,25 @@ function MetricCard({ label, value, change, icon, tone = 'brown', data }: { labe
   )
 }
 
-function Dashboard({ role, setPage, period, setPeriod, notify, rows, categories, onRefresh }: { role: Role; setPage: (page: PageId) => void; period: string; setPeriod: (period: string) => void; notify: (message: string) => void; rows: any[]; categories: any[]; onRefresh: () => Promise<void> }) {
-  if (role === 'customer') return <Products query="" onCreate={() => notify('از منوی کافه انتخاب کنید.')} notify={notify} customerMode rows={rows} categories={categories} onRefresh={onRefresh} />
-
-  const isKitchen = role === 'kitchen'
-  const isWaiter = role === 'waiter'
-  const greeting = isKitchen ? 'وقتشه که خوشمزه بسازیم!' : isWaiter ? 'سلام پارسا، روزت بخیر!' : 'صبح بخیر، مریم جان!'
-
-  if (isKitchen) {
-    return (
-      <>
-        <PageHeading eyebrow="شنبه، ۲۴ آذر" title={greeting} description="این سفارش‌ها منتظر آماده‌سازی هستند." action={<Button variant="secondary" icon="clock" onClick={() => notify('به‌روزرسانی صف سفارش‌ها')}>صف زنده</Button>} />
-        <div className="kitchen-stats"><MetricCard label="در صف آماده‌سازی" value="۴ سفارش" change="۲ مورد جدید" icon="receipt" data="M0 29 C15 24 18 27 31 16 S53 18 65 9 78 12 90 4" /><MetricCard label="آماده تحویل" value="۲ سفارش" change="در ۵ دقیقه اخیر" icon="coffee" tone="green" data="M0 24 C12 26 21 9 34 15 S52 27 62 12 78 11 90 4" /><MetricCard label="میانگین زمان" value="۸ دقیقه" change="۲ دقیقه کمتر" icon="clock" tone="orange" data="M0 6 C17 11 16 24 34 16 S54 15 65 26 80 13 90 8" /></div>
-        <div className="section-title-row"><SectionTitle title="سفارش‌های در انتظار" link="نمایش همه" onClick={() => setPage('orders')} /><span className="live-dot">به‌روزرسانی لحظه‌ای</span></div>
-        <div className="kitchen-orders">{orders.slice(0, 3).map((order, index) => <KitchenOrder key={order.id} order={order} index={index} notify={notify} />)}</div>
-      </>
-    )
-  }
-
-  return (
-    <>
-      <PageHeading eyebrow="جمعه، ۲۷ آذر ۱۴۰۵" title={greeting} description={isWaiter ? 'این میزها و سفارش‌های امروز شماست.' : 'آماده‌ایم تا یک روز خوشمزه بسازیم.'} action={<div className="period-picker"><button className="period-current" onClick={() => setPeriod(period === 'امروز' ? 'این هفته' : 'امروز')}>{period}<span>⌄</span></button><button className="button button-primary" onClick={() => notify('گزارش امروز آماده دریافت است.')}><Icon name="download" size={17} />دریافت گزارش</button></div>} />
-      {isWaiter ? (
-        <div className="waiter-overview">
-          <MetricCard label="میزهای فعال" value="۳ میز" change="همین حالا" icon="table" data="M0 25 C13 19 21 21 33 12 S53 16 65 9 80 12 90 4" />
-          <MetricCard label="سفارش‌های من" value="۵ سفارش" change="۲ آماده تحویل" icon="receipt" tone="orange" data="M0 26 C10 28 20 9 34 17 S54 9 67 18 77 9 90 4" />
-          <MetricCard label="فروش امروز" value="۲٫۴ م" change="۱۲٪" icon="money" tone="green" data="M0 29 C15 20 19 25 31 17 S52 21 63 12 77 11 90 3" />
-        </div>
-      ) : (
-        <div className="metrics-grid">
-          <MetricCard label="فروش امروز" value="۱۲,۸۵۰,۰۰۰" change="۱۸٫۲٪" icon="wallet" data="M0 29 C14 24 20 27 32 18 S48 23 58 13 73 14 90 3" />
-          <MetricCard label="سفارش‌های امروز" value="۸۶ سفارش" change="۱۲٫۵٪" icon="receipt" tone="orange" data="M0 25 C12 28 21 14 33 18 S51 9 62 14 78 9 90 4" />
-          <MetricCard label="میانگین فاکتور" value="۲۴۵,۰۰۰" change="۸٫۴٪" icon="chart" tone="green" data="M0 28 C12 18 19 25 32 14 S52 20 62 8 77 13 90 3" />
-          <MetricCard label="مشتری‌های امروز" value="۵۲ نفر" change="۲۲٫۱٪" icon="users" tone="blue" data="M0 28 C13 26 20 18 33 22 S50 8 63 13 77 8 90 4" />
-        </div>
-      )}
-      <div className="dashboard-main-grid">
-        <section className="panel sales-panel">
-          <div className="panel-heading"><div><h2>گزارش فروش</h2><p>روند فروش کافه در طول هفته</p></div><button className="select-button" onClick={() => setPeriod(period === 'این هفته' ? 'این ماه' : 'این هفته')}>{period}<span>⌄</span></button></div>
-          <div className="chart-legend"><span><i className="legend-dot legend-current" />این هفته</span><span><i className="legend-dot legend-previous" />هفته گذشته</span><strong>۱۲,۸۵۰,۰۰۰ <small>تومان</small></strong></div>
-          <SalesChart />
-        </section>
-        <section className="panel popular-panel">
-          <div className="panel-heading"><div><h2>محصولات پرفروش</h2><p>محبوب‌ترین انتخاب مشتری‌ها</p></div><button className="more-button" onClick={() => setPage('products')} aria-label="محصولات"><Icon name="dots" /></button></div>
-          <div className="popular-list">
-            {[['☕', 'لاته کارامل', 'قهوه گرم', '۴۸ فروش'], ['🥐', 'کروسان کره‌ای', 'صبحانه', '۳۶ فروش'], ['🍰', 'چیزکیک نیویورکی', 'کیک و دسر', '۲۹ فروش'], ['🧋', 'آیس آمریکانو', 'قهوه سرد', '۲۴ فروش']].map(([emoji, name, category, count], i) => <div className="popular-item" key={name}><span className={`product-emoji emoji-${i}`}>{emoji}</span><span className="popular-copy"><strong>{name}</strong><small>{category}</small></span><b>{count}</b></div>)}
-          </div>
-        </section>
-      </div>
-      <section className="panel recent-orders">
-        <div className="panel-heading"><div><h2>{isWaiter ? 'آخرین سفارش‌های من' : 'آخرین سفارش‌ها'}</h2><p>سفارش‌های ثبت‌شده امروز در کافه</p></div><Button variant="secondary" onClick={() => setPage('orders')}>همه سفارش‌ها <span>←</span></Button></div>
-        <OrderTable rows={orders.slice(0, 3)} notify={notify} />
-      </section>
-      <div className="bottom-grid">
-        <section className="panel shift-card">
-          <div className="shift-heading"><span className="shift-icon"><Icon name="clock" /></span><div><h2>شیفت امروز</h2><p>شیفت صبح · ۸:۰۰ تا ۱۶:۰۰</p></div><span className="state state-good">فعال</span></div>
-          <div className="shift-progress"><div><span>زمان سپری‌شده</span><b>۴ ساعت و ۲۰ دقیقه</b></div><div className="progress-track"><span style={{ width: '54%' }} /></div><small>۵۴٪ از شیفت شما</small></div>
-        </section>
-        <section className="panel low-stock-card">
-          <div className="panel-heading"><div><h2>نیاز به توجه</h2><p>مواردی که نیاز به پیگیری دارند</p></div><span className="alert-count">۲</span></div>
-          <div className="alert-line"><span className="alert-icon">!</span><div><strong>شیر پرچرب رو به اتمام</strong><small>موجودی: ۴ لیتر · حداقل: ۵ لیتر</small></div><button onClick={() => setPage('inventory')}>بررسی</button></div>
-          <div className="alert-line"><span className="alert-icon alert-muted">!</span><div><strong>۲ فاکتور پرداخت‌نشده</strong><small>جمع مبلغ: ۳,۴۰۰,۰۰۰ تومان</small></div><button onClick={() => setPage('invoices')}>بررسی</button></div>
-        </section>
-      </div>
-    </>
-  )
+function Dashboard({role,setPage,period,setPeriod,notify,data}:{role:Role;setPage:(p:PageId)=>void;period:string;setPeriod:(p:string)=>void;notify:(m:string)=>void;data:{products:any[];categories:any[];orders:any[];inventory:any[]}}) {
+ const ordersToday=data.orders.filter(o=>new Date(o.created_at).toDateString()===new Date().toDateString());
+ const sales=ordersToday.reduce((s,o)=>s+Number(o.total||0),0);
+ const customers=new Set(ordersToday.map(o=>o.customer_id).filter(Boolean)).size;
+ const items=ordersToday.flatMap(o=>o.order_items||[]);
+ const top=Object.values(items.reduce((acc:any,item:any)=>{acc[item.product_name]=(acc[item.product_name]||0)+Number(item.quantity);return acc},{})).sort((a:any,b:any)=>b-a);
+ const topNames=Object.entries(items.reduce((acc:any,item:any)=>{acc[item.product_name]=(acc[item.product_name]||0)+Number(item.quantity);return acc},{})).sort((a:any,b:any)=>b[1]-a[1]).slice(0,4);
+ const low=data.inventory.filter(i=>Number(i.quantity)<=Number(i.min_quantity));
+ const labels:Record<string,string>={pending:'ثبت شده',preparing:'در حال آماده‌سازی',ready:'آماده تحویل',completed:'تکمیل شده',cancelled:'لغو شده'};
+ const greeting=role==='kitchen'?'صف آماده‌سازی آشپزخانه':role==='waiter'?'میز کار میزبان':'داشبورد مدیریت کافه';
+ if(role==='customer')return <Products query="" onCreate={()=>notify('از منوی کافه انتخاب کنید.')} notify={notify} customerMode rows={data.products} categories={data.categories} onRefresh={async()=>{}}/>;
+ if(role==='kitchen')return <><PageHeading eyebrow="عملیات زنده" title={greeting} description="سفارش‌های منتظر آماده‌سازی."/><div className="kitchen-stats"><MetricCard label="در صف" value={String(data.orders.filter(o=>o.status==='pending'||o.status==='preparing').length)} change="سفارش باز" icon="receipt" data="M0 29 C15 24 18 27 31 16 S53 18 65 9 78 12 90 4"/><MetricCard label="آماده تحویل" value={String(data.orders.filter(o=>o.status==='ready').length)} change="منتظر میزبان" icon="coffee" tone="green" data="M0 24 C12 26 21 9 34 15 S52 27 62 12 78 11 90 4"/></div><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>شماره</th><th>اقلام</th><th>وضعیت</th><th>زمان</th></tr></thead><tbody>{data.orders.filter(o=>['pending','preparing','ready'].includes(o.status)).map(o=><tr key={o.id}><td>#{o.order_number}</td><td>{(o.order_items||[]).map((i:any)=>i.product_name+' × '+i.quantity).join('، ')}</td><td><Status state={labels[o.status]||o.status}/></td><td>{new Date(o.created_at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}</td></tr>)}</tbody></table></div></section></>;
+ return <>
+  <PageHeading eyebrow={new Date().toLocaleDateString('fa-IR')} title={greeting} description="آمار بر اساس سفارش‌ها و موجودی واقعی ثبت‌شده." action={<div className="period-picker"><button className="period-current" onClick={()=>setPeriod(period==='امروز'?'این هفته':'امروز')}>{period}<span>⌄</span></button></div>}/>
+  <div className="metrics-grid"><MetricCard label="فروش امروز" value={formatMoney(sales)} change="سفارش‌های امروز" icon="wallet" data="M0 29 C14 24 20 27 32 18 S48 23 58 13 73 14 90 3"/><MetricCard label="سفارش‌های امروز" value={String(ordersToday.length)} change="سفارش" icon="receipt" tone="orange" data="M0 25 C12 28 21 14 33 18 S51 9 62 14 78 9 90 4"/><MetricCard label="میانگین فاکتور" value={formatMoney(ordersToday.length?sales/ordersToday.length:0)} change="امروز" icon="chart" tone="green" data="M0 28 C12 18 19 25 32 14 S52 20 62 8 77 13 90 3"/><MetricCard label="مشتری‌های یکتا" value={String(customers)} change="امروز" icon="users" tone="blue" data="M0 28 C13 26 20 18 33 22 S50 8 63 13 77 8 90 4"/></div>
+  <div className="dashboard-main-grid"><section className="panel sales-panel"><div className="panel-heading"><div><h2>سفارش‌های اخیر</h2><p>آخرین سفارش‌های ذخیره‌شده</p></div><Button variant="secondary" onClick={()=>setPage('orders')}>همه سفارش‌ها</Button></div><div className="table-scroll"><table><thead><tr><th>شماره</th><th>اقلام</th><th>مبلغ</th><th>وضعیت</th></tr></thead><tbody>{data.orders.slice(0,6).map(o=><tr key={o.id}><td>#{o.order_number}</td><td>{(o.order_items||[]).map((i:any)=>i.product_name+' × '+i.quantity).join('، ')}</td><td>{formatMoney(Number(o.total))}</td><td><Status state={labels[o.status]||o.status}/></td></tr>)}</tbody></table></div>{!data.orders.length&&<p style={{padding:18}}>هنوز سفارشی ثبت نشده است.</p>}</section><section className="panel popular-panel"><div className="panel-heading"><div><h2>پرفروش‌ترین‌ها</h2><p>بر اساس سفارش‌های امروز</p></div></div><div className="popular-list">{topNames.map(([name,count]:any,i)=><div className="popular-item" key={name}><span className="product-emoji">{['☕','🥐','🍰','🧊'][i]}</span><span className="popular-copy"><strong>{name}</strong><small>فروش امروز</small></span><b>{count} عدد</b></div>)}</div>{!topNames.length&&<p style={{padding:18}}>با ثبت سفارش، آمار فروش نمایش داده می‌شود.</p>}</section></div>
+  <section className="panel low-stock-card"><div className="panel-heading"><div><h2>موجودی نیازمند توجه</h2><p>اقلام در حداقل موجودی یا کمتر</p></div><Button variant="secondary" onClick={()=>setPage('inventory')}>مدیریت انبار</Button></div>{low.length?low.slice(0,5).map(i=><div className="alert-line" key={i.id}><span className="alert-icon">!</span><div><strong>{i.name}</strong><small>موجودی: {i.quantity} {i.unit} · حداقل: {i.min_quantity}</small></div></div>):<p style={{padding:16}}>در حال حاضر مورد کمبود موجودی ثبت نشده است.</p>}</section>
+ </>
 }
-
 function SalesChart() {
   return (
     <div className="sales-chart">
