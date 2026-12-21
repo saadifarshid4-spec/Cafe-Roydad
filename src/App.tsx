@@ -206,24 +206,6 @@ function Dashboard({role,setPage,period,setPeriod,notify,data,onRefresh}:{role:R
   <section className="panel low-stock-card"><div className="panel-heading"><div><h2>موجودی نیازمند توجه</h2><p>اقلام در حداقل موجودی یا کمتر</p></div><Button variant="secondary" onClick={()=>setPage('inventory')}>مدیریت انبار</Button></div>{low.length?low.slice(0,5).map(i=><div className="alert-line" key={i.id}><span className="alert-icon">!</span><div><strong>{i.name}</strong><small>موجودی: {i.quantity} {i.unit} · حداقل: {i.min_quantity}</small></div></div>):<p style={{padding:16}}>در حال حاضر مورد کمبود موجودی ثبت نشده است.</p>}</section>
  </>
 }
-function SalesChart() {
-  return (
-    <div className="sales-chart">
-      <div className="chart-y-labels"><span>۱۵ م</span><span>۱۰ م</span><span>۵ م</span><span>۰</span></div>
-      <div className="chart-plot">
-        <div className="chart-grid"><i /><i /><i /><i /></div>
-        <svg viewBox="0 0 650 210" preserveAspectRatio="none" role="img" aria-label="نمودار فروش هفتگی">
-          <defs><linearGradient id="salesFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#9b6946" stopOpacity=".22" /><stop offset="1" stopColor="#9b6946" stopOpacity="0" /></linearGradient></defs>
-          <path d="M5 156 C35 142 44 131 92 141 S143 119 188 130 236 99 280 108 334 120 375 94 426 92 466 77 514 97 551 60 601 66 645 34 L645 205 L5 205Z" fill="url(#salesFill)" />
-          <path d="M5 156 C35 142 44 131 92 141 S143 119 188 130 236 99 280 108 334 120 375 94 426 92 466 77 514 97 551 60 601 66 645 34" fill="none" stroke="#9b6946" strokeWidth="3" vectorEffect="non-scaling-stroke" />
-          <path d="M5 171 C41 166 53 153 94 162 S151 146 193 154 243 133 281 146 336 133 377 141 424 125 468 137 516 117 554 125 602 113 645 102" fill="none" stroke="#c9c4bd" strokeWidth="2" strokeDasharray="5 6" vectorEffect="non-scaling-stroke" />
-        </svg>
-        <div className="chart-x-labels"><span>شنبه</span><span>یکشنبه</span><span>دوشنبه</span><span>سه‌شنبه</span><span>چهارشنبه</span><span>پنجشنبه</span><span>جمعه</span></div>
-      </div>
-    </div>
-  )
-}
-
 function SearchToolbar({ placeholder = 'جستجو...', count, query, setQuery, notify }: { placeholder?: string; count?: string; query: string; setQuery: (value: string) => void; notify: (message: string) => void }) {
   return <div className="toolbar"><div className="table-search"><Icon name="search" size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={placeholder} /><kbd>⌕</kbd></div><button className="filter-button" onClick={() => notify('فیلترهای نمایشی در نسخه بعدی اضافه می‌شوند.')}><Icon name="layers" size={16} />فیلترها</button>{count && <span className="toolbar-count">{count}</span>}</div>
 }
