@@ -1,5 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { supabase } from './lib/supabase'
+import AuthScreen from './AuthScreen'
 import Icon from './Icon'
 import {
   employees,
@@ -25,7 +28,10 @@ const roleAvatars: Record<Role, string> = {
 }
 
 function App() {
-  const [role, setRole] = useState<Role>('admin')
+  const [role, setRole] = useState<Role>('customer')
+  const [session, setSession] = useState<Session | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [profileName, setProfileName] = useState('')
   const [page, setPage] = useState<PageId>('dashboard')
   const [menuOpen, setMenuOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -33,16 +39,32 @@ function App() {
   const [toast, setToast] = useState('')
   const [selectedPeriod, setSelectedPeriod] = useState('امروز')
 
+  useEffect(() => {
+    let active = true
+    supabase.auth.getSession().then(({ data }) => { if (active) setSession(data.session) })
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession))
+    return () => { active = false; subscription.unsubscribe() }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    if (!session) { setRole('customer'); setProfileName(''); setAuthLoading(false); return }
+    setAuthLoading(true)
+    supabase.from('profiles').select('role, full_name').eq('id', session.user.id).maybeSingle().then(({ data }) => {
+      if (!active) return
+      if (data) {
+        const allowed: Role[] = ['admin', 'waiter', 'kitchen', 'customer']
+        setRole(allowed.includes(data.role as Role) ? data.role as Role : 'customer')
+        setProfileName(data.full_name || session.user.email || '')
+      } else { setRole('customer'); setProfileName(session.user.email || '') }
+      setAuthLoading(false)
+    })
+    return () => { active = false }
+  }, [session])
+
   const notify = (message: string) => {
     setToast(message)
     window.setTimeout(() => setToast(''), 2800)
-  }
-
-  const changeRole = (nextRole: Role) => {
-    setRole(nextRole)
-    setPage(nextRole === 'customer' ? 'menu' : 'dashboard')
-    setMenuOpen(false)
-    setQuery('')
   }
 
   const openCreate = () => {
@@ -54,6 +76,9 @@ function App() {
   }
 
   const title = pageTitles[page] ?? 'نمای کلی'
+
+  if (authLoading) return <div dir="rtl" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#f6f3ef', color: '#806044' }}>در حال بررسی حساب کاربری…</div>
+  if (!session) return <AuthScreen />
 
   return (
     <div className="app-shell" dir="rtl">
@@ -68,13 +93,9 @@ function App() {
           <button className="icon-button mobile-close" aria-label="بستن منو" onClick={() => setMenuOpen(false)}><Icon name="close" /></button>
         </div>
 
-        <label className="role-select-label" htmlFor="role-select">نمایش پنل</label>
         <div className="role-select-wrap">
           <span className="avatar avatar-small">{roleAvatars[role]}</span>
-          <select id="role-select" value={role} onChange={(event) => changeRole(event.target.value as Role)}>
-            {(Object.keys(roleLabels) as Role[]).map((key) => <option value={key} key={key}>{roleLabels[key]}</option>)}
-          </select>
-          <span className="select-chevron">⌄</span>
+          <span style={{ fontSize: 12, fontWeight: 700 }}>{roleLabels[role]}</span>
         </div>
 
         <div className="nav-caption">منوی اصلی</div>
@@ -101,8 +122,8 @@ function App() {
           </div>
           <div className="sidebar-user">
             <span className="avatar">{roleAvatars[role]}</span>
-            <span className="user-copy"><strong>{role === 'admin' ? 'مریم کریمی' : role === 'waiter' ? 'پارسا نادری' : role === 'kitchen' ? 'آوا کریمی' : 'سارا محمدی'}</strong><small>{roleLabels[role]}</small></span>
-            <button className="icon-button" aria-label="گزینه‌های کاربر" onClick={() => notify('تنظیمات حساب کاربری')}><Icon name="dots" /></button>
+            <span className="user-copy"><strong>{profileName || session.user.email || 'کاربر'}</strong><small>{roleLabels[role]}</small></span>
+            <button className="icon-button" aria-label="گزینه‌های کاربر" onClick={() => { void supabase.auth.signOut() }}><Icon name="dots" /></button>
           </div>
         </div>
       </aside>
@@ -141,7 +162,7 @@ function App() {
           {page === 'menu' && <Products query={query} onCreate={openCreate} notify={notify} customerMode={role === 'customer'} />}
           {page === 'my-orders' && <CustomerOrders notify={notify} />}
         </div>
-        <footer className="page-footer"><span>روی‌داد، حال خوب هر روز</span><span>نسخه نمایشی · ۱۴۰۵</span></footer>
+        <footer className="page-footer"><span>روی‌داد، حال خوب هر روز</span><span>نسخه آنلاین</span></footer>
       </main>
       {modal && <CreateModal kind={modal} close={() => setModal(null)} submit={(message) => { setModal(null); notify(message) }} />}
       {toast && <div className="toast"><span className="toast-check">✓</span>{toast}</div>}
