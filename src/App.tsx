@@ -108,7 +108,7 @@ function App() {
     } else if (modal === 'employee') {
       ({ error } = await supabase.from('employees').insert({ full_name: values.name, job_title: values.job_title || 'همکار', phone: values.phone || null, salary: Number(values.salary || 0), is_active: true }))
     } else if (modal === 'order') {
-      ({ error } = await supabase.rpc('create_staff_order', { p_product_id: values.product_id, p_quantity: Number(values.quantity || 1), p_table_id: values.table_id || null }))
+      ({ error } = await supabase.rpc('create_staff_order', { p_product_id: values.product_id, p_quantity: Number(values.quantity || 1), p_table_id: values.table_id || undefined }))
     }
     if (error) { notifyError('ثبت اطلاعات انجام نشد: ' + error.message); return }
     setModal(null)
