@@ -174,10 +174,6 @@ function Button({ children, variant = 'primary', onClick, icon, type = 'button' 
   return <button type={type} className={`button button-${variant}`} onClick={onClick}>{icon && <Icon name={icon} size={17} />}{children}</button>
 }
 
-function SectionTitle({ title, link, onClick }: { title: string; link?: string; onClick?: () => void }) {
-  return <div className="section-title"><h2>{title}</h2>{link && <button onClick={onClick}>{link}<span>←</span></button>}</div>
-}
-
 function MetricCard({ label, value, change, icon, tone = 'brown', data }: { label: string; value: string; change: string; icon: string; tone?: string; data: string }) {
   return (
     <article className="metric-card">
@@ -226,10 +222,6 @@ function SalesChart() {
   )
 }
 
-function KitchenOrder({ order, index, notify }: { order: (typeof orders)[number]; index: number; notify: (message: string) => void }) {
-  return <article className="kitchen-order"><div className="kitchen-order-top"><span className="order-id">{order.id}</span><span className={`kitchen-time ${index === 0 ? 'time-warning' : ''}`}>◷ {index === 0 ? '۱۲' : '۸'} دقیقه پیش</span></div><h3>{order.items}</h3><div className="kitchen-details"><span><Icon name="table" size={15} />{order.table}</span><span><Icon name="clock" size={15} />سفارش {order.time}</span></div><div className="kitchen-order-bottom"><span>{order.customer}</span><Button onClick={() => notify('وضعیت سفارش به‌روزرسانی شد')}>{index === 0 ? 'شروع آماده‌سازی' : 'آماده تحویل'}</Button></div></article>
-}
-
 function SearchToolbar({ placeholder = 'جستجو...', count, query, setQuery, notify }: { placeholder?: string; count?: string; query: string; setQuery: (value: string) => void; notify: (message: string) => void }) {
   return <div className="toolbar"><div className="table-search"><Icon name="search" size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={placeholder} /><kbd>⌕</kbd></div><button className="filter-button" onClick={() => notify('فیلترهای نمایشی در نسخه بعدی اضافه می‌شوند.')}><Icon name="layers" size={16} />فیلترها</button>{count && <span className="toolbar-count">{count}</span>}</div>
 }
@@ -259,10 +251,6 @@ function Orders({query,setQuery,onCreate,notify,rows,onRefresh}:{query:string;se
  const update=async(o:any)=>{const {error}=await supabase.from('orders').update({status:next[o.status]}).eq('id',o.id);if(error)notify(error.message);else{notify('وضعیت سفارش ذخیره شد.');await onRefresh()}};
  return <><PageHeading eyebrow="عملیات کافه" title="سفارش‌ها" description="سفارش‌های واقعی ثبت‌شده." action={<Button icon="plus" onClick={onCreate}>سفارش جدید</Button>}/><div className="filter-tabs"><button className={filter==='all'?'tab-active':''} onClick={()=>setFilter('all')}>همه ({rows.length})</button>{Object.keys(next).map(s=><button key={s} className={filter===s?'tab-active':''} onClick={()=>setFilter(s)}>{labels[s]}</button>)}</div><section className="panel table-panel"><SearchToolbar placeholder="جستجوی شماره سفارش..." count={`${filtered.length} سفارش`} query={query} setQuery={setQuery} notify={notify}/><div className="table-scroll"><table><thead><tr><th>شماره</th><th>نوع</th><th>اقلام</th><th>مبلغ</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>{filtered.map(o=><tr key={o.id}><td>#{o.order_number}</td><td>{o.order_type==='takeaway'?'بیرون‌بر':'داخل کافه'}</td><td>{(o.order_items||[]).map((i:any)=>i.product_name+' × '+i.quantity).join('، ')||'—'}</td><td>{formatMoney(Number(o.total))}</td><td><Status state={labels[o.status]||o.status}/></td><td><button className="row-action" disabled={!next[o.status]} onClick={()=>void update(o)}>تغییر وضعیت</button></td></tr>)}</tbody></table></div></section></>
 }
-function OrderTable({ rows, notify }: { rows: typeof orders; notify: (message: string) => void }) {
-  return <div className="table-scroll"><table><thead><tr><th>شماره سفارش</th><th>مشتری</th><th>اقلام</th><th>میز</th><th>زمان</th><th>مبلغ کل</th><th>وضعیت</th><th /></tr></thead><tbody>{rows.map((order) => <tr key={order.id}><td><strong className="order-id">{order.id}</strong></td><td>{order.customer}</td><td className="items-cell">{order.items}</td><td>{order.table}</td><td>{order.time}</td><td className="amount-cell">{formatMoney(order.amount)}</td><td><Status state={order.status} /></td><td><button className="row-action" aria-label={`گزینه‌های ${order.id}`} onClick={() => notify(`جزئیات ${order.id}`)}><Icon name="dots" size={18} /></button></td></tr>)}</tbody></table></div>
-}
-
 function Status({ state }: { state: string }) {
   const tone = state === 'تکمیل شده' || state === 'حاضر' || state === 'پرداخت شده' ? 'success' : state === 'آماده تحویل' ? 'info' : state === 'در حال آماده‌سازی' || state === 'در انتظار' ? 'warning' : 'neutral'
   return <span className={`status status-${tone}`}><i />{state}</span>
