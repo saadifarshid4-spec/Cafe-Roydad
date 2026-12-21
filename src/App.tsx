@@ -155,7 +155,7 @@ function App() {
           {page === 'invoices' && <Invoices query={query} setQuery={setQuery} notify={notify} rows={dbData.orders} onRefresh={refreshData} />}
           {page === 'inventory' && <Inventory notify={notify} rows={dbData.inventory} onRefresh={refreshData} />}
           {page === 'expenses' && <Expenses onCreate={openCreate} rows={dbData.expenses} />}
-          {page === 'reports' && <Reports period={selectedPeriod} setPeriod={setSelectedPeriod} notify={notify} data={dbData} />}
+          {page === 'reports' && <Reports period={selectedPeriod} setPeriod={setSelectedPeriod} data={dbData} />}
           {page === 'employees' && <Employees onCreate={openCreate} rows={dbData.employees} notify={notify} onRefresh={refreshData} />}
           {page === 'users' && <Users rows={dbData.profiles} currentUserId={session.user.id} notify={notify} onRefresh={refreshData} />}
           {page === 'attendance' && <Attendance notify={notify} rows={dbData.attendance} onRefresh={refreshData} />}
