@@ -99,21 +99,19 @@ function App() {
 
   const handleCreate = async (values: Record<string, string>) => {
     if (!session) return
-    let result: { error: { message: string } | null }
+    let error: { message: string } | null = null
     if (modal === 'product') {
-      result = await supabase.from('products').insert({ name: values.name, price: Number(values.price), description: values.description || null, is_available: true })
+      ({ error } = await supabase.from('products').insert({ name: values.name, price: Number(values.price), category_id: values.category_id || null, description: values.description || null, is_available: true }))
     } else if (modal === 'category') {
-      result = await supabase.from('categories').insert({ name: values.name, description: values.description || null })
+      ({ error } = await supabase.from('categories').insert({ name: values.name, description: values.description || null }))
     } else if (modal === 'expense') {
-      result = await supabase.from('expenses').insert({ title: values.name, category: values.category || 'سایر', amount: Number(values.amount), note: values.note || null, created_by: session.user.id })
+      ({ error } = await supabase.from('expenses').insert({ title: values.name, category: values.category || 'سایر', amount: Number(values.amount), note: values.note || null, created_by: session.user.id }))
     } else if (modal === 'employee') {
-      result = await supabase.from('employees').insert({ full_name: values.name, job_title: values.job_title || 'همکار', phone: values.phone || null, salary: Number(values.salary || 0), is_active: true })
-    } else {
-      notify('برای ثبت سفارش، ابتدا محصول را از منو انتخاب کنید.')
-      setModal(null)
-      return
+      ({ error } = await supabase.from('employees').insert({ full_name: values.name, job_title: values.job_title || 'همکار', phone: values.phone || null, salary: Number(values.salary || 0), is_active: true }))
+    } else if (modal === 'order') {
+      ({ error } = await supabase.rpc('create_staff_order', { p_product_id: values.product_id, p_quantity: Number(values.quantity || 1), p_table_id: values.table_id || null }))
     }
-    if (result.error) { notifyError('ثبت اطلاعات انجام نشد: ' + result.error.message); return }
+    if (error) { notifyError('ثبت اطلاعات انجام نشد: ' + error.message); return }
     setModal(null)
     notify('اطلاعات با موفقیت در پایگاه داده ذخیره شد.')
     await refreshData()
@@ -155,7 +153,7 @@ function App() {
         </div>
         <footer className="page-footer"><span>روی‌داد، حال خوب هر روز</span><span>نسخه آنلاین</span></footer>
       </main>
-      {modal && <CreateModal kind={modal} close={() => setModal(null)} submit={handleCreate} />}
+      {modal && <CreateModal kind={modal} close={() => setModal(null)} submit={handleCreate} products={dbData.products} categories={dbData.categories} tables={dbData.tables} />}
       {toast && <div className="toast"><span className="toast-check">✓</span>{toast}</div>}
     </div>
   )
@@ -358,15 +356,20 @@ function CustomerOrders({notify,rows}:{notify:(m:string)=>void;rows:any[]}) {
  const labels:Record<string,string>={pending:'ثبت شده',preparing:'در حال آماده‌سازی',ready:'آماده تحویل',completed:'تکمیل شده',cancelled:'لغو شده'};
  return <><PageHeading eyebrow="روی‌داد برای شما" title="سفارش‌های من" description="وضعیت سفارش‌های ثبت‌شده."/><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>شماره</th><th>اقلام</th><th>مبلغ</th><th>وضعیت</th><th>تاریخ</th></tr></thead><tbody>{mine.map(o=><tr key={o.id}><td>#{o.order_number}</td><td>{(o.order_items||[]).map((i:any)=>i.product_name+' × '+i.quantity).join('، ')}</td><td>{formatMoney(Number(o.total))}</td><td><Status state={labels[o.status]||o.status}/></td><td>{new Date(o.created_at).toLocaleDateString('fa-IR')}</td></tr>)}</tbody></table></div>{!mine.length&&<p style={{padding:20}}>هنوز سفارشی ثبت نکرده‌اید. از منوی کافه انتخاب کنید.</p>}</section></>
 }
-function CreateModal({kind,close,submit}:{kind:Exclude<ModalKind,null>;close:()=>void;submit:(values:Record<string,string>)=>void}) {
+function CreateModal({kind,close,submit,products,categories,tables}:{kind:Exclude<ModalKind,null>;close:()=>void;submit:(values:Record<string,string>)=>void;products:any[];categories:any[];tables:any[]}) {
  const configs:Record<Exclude<ModalKind,null>,{title:string;fields:{name:string;label:string;type?:string;optional?:boolean}[]}> = {
   product:{title:'افزودن محصول',fields:[{name:'name',label:'نام محصول'},{name:'price',label:'قیمت به تومان',type:'number'},{name:'description',label:'توضیحات',optional:true}]},
   category:{title:'افزودن دسته‌بندی',fields:[{name:'name',label:'نام دسته‌بندی'},{name:'description',label:'توضیحات',optional:true}]},
-  order:{title:'ثبت سفارش',fields:[{name:'name',label:'نام مشتری'},{name:'note',label:'یادداشت',optional:true}]},
+  order:{title:'ثبت سفارش جدید',fields:[{name:'quantity',label:'تعداد',type:'number'}]},
   expense:{title:'ثبت هزینه',fields:[{name:'name',label:'عنوان هزینه'},{name:'amount',label:'مبلغ به تومان',type:'number'},{name:'category',label:'دسته‌بندی',optional:true},{name:'note',label:'توضیحات',optional:true}]},
   employee:{title:'افزودن همکار',fields:[{name:'name',label:'نام و نام خانوادگی'},{name:'job_title',label:'سمت'},{name:'phone',label:'شماره تماس',optional:true},{name:'salary',label:'حقوق پایه',type:'number',optional:true}]}
  };
- const config=configs[kind],[values,setValues]=useState<Record<string,string>>({});
- return <div className="modal-backdrop" role="presentation" onClick={close}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={e=>e.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow">روی‌داد</span><h2 id="modal-title">{config.title}</h2></div><button className="icon-button" aria-label="بستن" onClick={close}><Icon name="close"/></button></div><form onSubmit={e=>{e.preventDefault();submit(values)}}>{config.fields.map((f,i)=><label key={f.name}>{f.label}<input autoFocus={i===0} required={!f.optional} type={f.type||'text'} min={f.type==='number'?'0':undefined} value={values[f.name]||''} onChange={e=>setValues(v=>({...v,[f.name]:e.target.value}))} placeholder={f.label}/></label>)}<div className="modal-actions"><Button variant="secondary" onClick={close}>انصراف</Button><Button type="submit">ذخیره اطلاعات</Button></div></form></section></div>
+ const config=configs[kind],[values,setValues]=useState<Record<string,string>>({quantity:'1'});
+ const selectField=(name:string,label:string,options:{id:string;name:string}[],optional=false)=><label key={name}>{label}<select required={!optional} value={values[name]||''} onChange={e=>setValues(v=>({...v,[name]:e.target.value}))}><option value="">انتخاب کنید</option>{options.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>;
+ return <div className="modal-backdrop" role="presentation" onClick={close}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={e=>e.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow">روی‌داد</span><h2 id="modal-title">{config.title}</h2></div><button className="icon-button" aria-label="بستن" onClick={close}><Icon name="close"/></button></div><form onSubmit={e=>{e.preventDefault();submit(values)}}>
+ {kind==='order'&&<>{selectField('product_id','محصول',products.filter(p=>p.is_available).map(p=>({id:p.id,name:p.name+' · '+formatMoney(Number(p.price))})))}{selectField('table_id','میز (اختیاری)',tables.filter(t=>t.status==='available').map(t=>({id:t.id,name:'میز '+t.table_number})),true)}</>}
+ {kind==='product'&&selectField('category_id','دسته‌بندی (اختیاری)',categories.filter(x=>x.is_active).map(x=>({id:x.id,name:x.name})),true)}
+ {config.fields.map((f,i)=><label key={f.name}>{f.label}<input autoFocus={i===0&&kind!=='order'} required={!f.optional} type={f.type||'text'} min={f.type==='number'?'0':undefined} value={values[f.name]||''} onChange={e=>setValues(v=>({...v,[f.name]:e.target.value}))} placeholder={f.label}/></label>)}
+ <div className="modal-actions"><Button variant="secondary" onClick={close}>انصراف</Button><Button type="submit">ذخیره اطلاعات</Button></div></form></section></div>
 }
 export default App
