@@ -580,6 +580,10 @@ export type Database = {
         Args: { p_delta: number; p_item_id: string; p_note?: string | null }
         Returns: undefined
       }
+      record_order_payment: {
+        Args: { p_method?: string; p_order_id: string }
+        Returns: string
+      }
       create_customer_order: {
         Args: { p_product_id: string; p_quantity?: number }
         Returns: string
