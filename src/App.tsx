@@ -38,6 +38,8 @@ function App() {
   const [modal, setModal] = useState<ModalKind>(null)
   const [toast, setToast] = useState('')
   const [selectedPeriod, setSelectedPeriod] = useState('امروز')
+  const [dbData, setDbData] = useState({ products: [] as any[], categories: [] as any[], tables: [] as any[], orders: [] as any[], expenses: [] as any[], inventory: [] as any[], employees: [] as any[], attendance: [] as any[], payroll: [] as any[] })
+  const [dataLoading, setDataLoading] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -50,8 +52,9 @@ function App() {
     let active = true
     if (!session) { setRole('customer'); setProfileName(''); setAuthLoading(false); return }
     setAuthLoading(true)
-    supabase.from('profiles').select('role, full_name').eq('id', session.user.id).maybeSingle().then(({ data }) => {
+    supabase.from('profiles').select('role, full_name').eq('id', session.user.id).maybeSingle().then(({ data, error }) => {
       if (!active) return
+      if (error) notifyError('دریافت پروفایل ناموفق بود: ' + error.message)
       if (data) {
         const allowed: Role[] = ['admin', 'waiter', 'kitchen', 'customer']
         setRole(allowed.includes(data.role as Role) ? data.role as Role : 'customer')
@@ -62,10 +65,33 @@ function App() {
     return () => { active = false }
   }, [session])
 
-  const notify = (message: string) => {
-    setToast(message)
-    window.setTimeout(() => setToast(''), 2800)
+  function notifyError(message: string) { setToast(message); window.setTimeout(() => setToast(''), 4500) }
+  const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2800) }
+
+  const refreshData = async () => {
+    if (!session) return
+    setDataLoading(true)
+    const tablesToLoad = [
+      ['products', supabase.from('products').select('*, categories(name)').order('created_at', { ascending: false })],
+      ['categories', supabase.from('categories').select('*').order('sort_order')],
+      ['tables', role === 'customer' ? Promise.resolve({ data: [], error: null }) : supabase.from('cafe_tables').select('*').order('table_number')],
+      ['orders', supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(100)],
+      ['expenses', role === 'admin' ? supabase.from('expenses').select('*').order('expense_date', { ascending: false }) : Promise.resolve({ data: [], error: null })],
+      ['inventory', role === 'customer' ? Promise.resolve({ data: [], error: null }) : supabase.from('inventory_items').select('*').order('name')],
+      ['employees', role === 'admin' ? supabase.from('employees').select('*').order('full_name') : Promise.resolve({ data: [], error: null })],
+      ['attendance', role === 'admin' ? supabase.from('attendance').select('*, employees(full_name, job_title)').order('work_date', { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null })],
+      ['payroll', role === 'admin' ? supabase.from('payroll').select('*, employees(full_name)').order('pay_period', { ascending: false }) : Promise.resolve({ data: [], error: null })],
+    ] as const
+    const values = await Promise.all(tablesToLoad.map(async ([key, request]) => {
+      const result = await request
+      if (result.error) { console.error('Load ' + key, result.error); return [key, []] as const }
+      return [key, result.data ?? []] as const
+    }))
+    setDbData(Object.fromEntries(values) as typeof dbData)
+    setDataLoading(false)
   }
+
+  useEffect(() => { if (session && !authLoading) void refreshData() }, [session, role, authLoading])
 
   const openCreate = () => {
     if (page === 'products' || page === 'menu') setModal('product')
@@ -75,8 +101,29 @@ function App() {
     else setModal('order')
   }
 
-  const title = pageTitles[page] ?? 'نمای کلی'
+  const handleCreate = async (values: Record<string, string>) => {
+    if (!session) return
+    let result: { error: { message: string } | null }
+    if (modal === 'product') {
+      result = await supabase.from('products').insert({ name: values.name, price: Number(values.price), description: values.description || null, is_available: true })
+    } else if (modal === 'category') {
+      result = await supabase.from('categories').insert({ name: values.name, description: values.description || null })
+    } else if (modal === 'expense') {
+      result = await supabase.from('expenses').insert({ title: values.name, category: values.category || 'سایر', amount: Number(values.amount), note: values.note || null, created_by: session.user.id })
+    } else if (modal === 'employee') {
+      result = await supabase.from('employees').insert({ full_name: values.name, job_title: values.job_title || 'همکار', phone: values.phone || null, salary: Number(values.salary || 0), is_active: true })
+    } else {
+      notify('برای ثبت سفارش، ابتدا محصول را از منو انتخاب کنید.')
+      setModal(null)
+      return
+    }
+    if (result.error) { notifyError('ثبت اطلاعات انجام نشد: ' + result.error.message); return }
+    setModal(null)
+    notify('اطلاعات با موفقیت در پایگاه داده ذخیره شد.')
+    await refreshData()
+  }
 
+  const title = pageTitles[page] ?? 'نمای کلی'
   if (authLoading) return <div dir="rtl" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#f6f3ef', color: '#806044' }}>در حال بررسی حساب کاربری…</div>
   if (!session) return <AuthScreen />
 
@@ -84,87 +131,35 @@ function App() {
     <div className="app-shell" dir="rtl">
       {menuOpen && <button className="mobile-backdrop" aria-label="بستن منو" onClick={() => setMenuOpen(false)} />}
       <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
-        <div className="brand">
-          <div className="brand-mark"><Icon name="coffee" size={23} /></div>
-          <div>
-            <strong>روی‌داد</strong>
-            <span>کافه و نان تازه</span>
-          </div>
-          <button className="icon-button mobile-close" aria-label="بستن منو" onClick={() => setMenuOpen(false)}><Icon name="close" /></button>
-        </div>
-
-        <div className="role-select-wrap">
-          <span className="avatar avatar-small">{roleAvatars[role]}</span>
-          <span style={{ fontSize: 12, fontWeight: 700 }}>{roleLabels[role]}</span>
-        </div>
-
+        <div className="brand"><div className="brand-mark"><Icon name="coffee" size={23} /></div><div><strong>روی‌داد</strong><span>کافه و نان تازه</span></div><button className="icon-button mobile-close" aria-label="بستن منو" onClick={() => setMenuOpen(false)}><Icon name="close" /></button></div>
+        <div className="role-select-wrap"><span className="avatar avatar-small">{roleAvatars[role]}</span><span style={{ fontSize: 12, fontWeight: 700 }}>{roleLabels[role]}</span></div>
         <div className="nav-caption">منوی اصلی</div>
-        <nav className="side-nav" aria-label="منوی اصلی">
-          {navigation[role].map((item) => (
-            <button
-              key={item.id}
-              className={`nav-item ${page === item.id ? 'nav-item-active' : ''}`}
-              onClick={() => { setPage(item.id); setQuery(''); setMenuOpen(false) }}
-            >
-              <Icon name={item.icon} size={19} />
-              <span>{item.label}</span>
-              {item.id === 'orders' && <span className="nav-count">۴</span>}
-            </button>
-          ))}
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="sidebar-help">
-            <div className="help-icon"><Icon name="coffee" size={18} /></div>
-            <strong>یک فنجان آرامش</strong>
-            <p>روزت را با یک قهوه خوب شروع کن.</p>
-            <button onClick={() => notify('به‌زودی در دسترس شماست')}>درباره روی‌داد <span>←</span></button>
-          </div>
-          <div className="sidebar-user">
-            <span className="avatar">{roleAvatars[role]}</span>
-            <span className="user-copy"><strong>{profileName || session.user.email || 'کاربر'}</strong><small>{roleLabels[role]}</small></span>
-            <button className="icon-button" aria-label="گزینه‌های کاربر" onClick={() => { void supabase.auth.signOut() }}><Icon name="dots" /></button>
-          </div>
-        </div>
+        <nav className="side-nav" aria-label="منوی اصلی">{navigation[role].map((item) => <button key={item.id} className={`nav-item ${page === item.id ? 'nav-item-active' : ''}`} onClick={() => { setPage(item.id); setQuery(''); setMenuOpen(false) }}><Icon name={item.icon} size={19} /><span>{item.label}</span>{item.id === 'orders' && <span className="nav-count">{dbData.orders.length}</span>}</button>)}</nav>
+        <div className="sidebar-bottom"><div className="sidebar-help"><div className="help-icon"><Icon name="coffee" size={18} /></div><strong>یک فنجان آرامش</strong><p>روزت را با یک قهوه خوب شروع کن.</p><button onClick={() => notify('به‌زودی در دسترس شماست')}>درباره روی‌داد <span>←</span></button></div><div className="sidebar-user"><span className="avatar">{roleAvatars[role]}</span><span className="user-copy"><strong>{profileName || session.user.email || 'کاربر'}</strong><small>{roleLabels[role]}</small></span><button className="icon-button" aria-label="خروج از حساب" onClick={() => { void supabase.auth.signOut() }}><Icon name="log-out" /></button></div></div>
       </aside>
-
       <main className="main-area">
-        <header className="topbar">
-          <div className="topbar-heading">
-            <button className="icon-button menu-toggle" aria-label="باز کردن منو" onClick={() => setMenuOpen(true)}><Icon name="grid" /></button>
-            <div className="breadcrumbs"><span>روی‌داد</span><b>/</b><strong>{title}</strong></div>
-          </div>
-          <div className="topbar-actions">
-            <label className="search-box">
-              <Icon name="search" size={18} />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جستجو در پنل..." aria-label="جستجو" />
-              <kbd>⌘ K</kbd>
-            </label>
-            <button className="icon-button notification-button" aria-label="اعلان‌ها" onClick={() => notify('اعلان جدیدی ندارید')}><Icon name="bell" size={20} /><i /></button>
-            <span className="topbar-date">جمعه، ۲۷ آذر ۱۴۰۵</span>
-          </div>
-        </header>
-
+        <header className="topbar"><div className="topbar-heading"><button className="icon-button menu-toggle" aria-label="باز کردن منو" onClick={() => setMenuOpen(true)}><Icon name="grid" /></button><div className="breadcrumbs"><span>روی‌داد</span><b>/</b><strong>{title}</strong></div></div><div className="topbar-actions"><label className="search-box"><Icon name="search" size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جستجو در پنل..." aria-label="جستجو" /><kbd>⌘ K</kbd></label><button className="icon-button notification-button" aria-label="اعلان‌ها" onClick={() => notify('اعلان جدیدی ندارید')}><Icon name="bell" size={20} /><i /></button><span className="topbar-date">{new Date().toLocaleDateString('fa-IR')}</span></div></header>
         <div className="page-content">
+          {dataLoading && <div style={{ color: '#8e6748', fontSize: 12, marginBottom: 12 }}>در حال دریافت اطلاعات ذخیره‌شده…</div>}
           {page === 'dashboard' && <Dashboard role={role} setPage={setPage} period={selectedPeriod} setPeriod={setSelectedPeriod} notify={notify} />}
-          {page === 'products' && <Products query={query} onCreate={openCreate} notify={notify} />}
-          {page === 'categories' && <Categories onCreate={openCreate} notify={notify} />}
-          {page === 'tables' && <Tables onCreate={openCreate} notify={notify} />}
-          {page === 'orders' && <Orders query={query} setQuery={setQuery} onCreate={openCreate} notify={notify} />}
-          {page === 'invoices' && <Invoices query={query} setQuery={setQuery} notify={notify} />}
-          {page === 'inventory' && <Inventory notify={notify} />}
-          {page === 'expenses' && <Expenses onCreate={openCreate} notify={notify} />}
+          {page === 'products' && <Products query={query} onCreate={openCreate} notify={notify} rows={dbData.products} categories={dbData.categories} onRefresh={refreshData} customerMode={false} />}
+          {page === 'categories' && <Categories onCreate={openCreate} notify={notify} rows={dbData.categories} products={dbData.products} onRefresh={refreshData} />}
+          {page === 'tables' && <Tables onCreate={openCreate} notify={notify} rows={dbData.tables} />}
+          {page === 'orders' && <Orders query={query} setQuery={setQuery} onCreate={openCreate} notify={notify} rows={dbData.orders} onRefresh={refreshData} />}
+          {page === 'invoices' && <Invoices query={query} setQuery={setQuery} notify={notify} rows={dbData.orders} />}
+          {page === 'inventory' && <Inventory notify={notify} rows={dbData.inventory} onRefresh={refreshData} />}
+          {page === 'expenses' && <Expenses onCreate={openCreate} notify={notify} rows={dbData.expenses} />}
           {page === 'reports' && <Reports period={selectedPeriod} setPeriod={setSelectedPeriod} notify={notify} />}
-          {page === 'employees' && <Employees onCreate={openCreate} notify={notify} />}
-          {page === 'attendance' && <Attendance notify={notify} />}
-          {page === 'payroll' && <Payroll notify={notify} />}
+          {page === 'employees' && <Employees onCreate={openCreate} notify={notify} rows={dbData.employees} />}
+          {page === 'attendance' && <Attendance notify={notify} rows={dbData.attendance} onRefresh={refreshData} />}
+          {page === 'payroll' && <Payroll notify={notify} rows={dbData.payroll} />}
           {page === 'settings' && <Settings notify={notify} />}
-          {page === 'menu' && <Products query={query} onCreate={openCreate} notify={notify} customerMode={role === 'customer'} />}
-          {page === 'my-orders' && <CustomerOrders notify={notify} />}
+          {page === 'menu' && <Products query={query} onCreate={openCreate} notify={notify} rows={dbData.products} categories={dbData.categories} onRefresh={refreshData} customerMode />}
+          {page === 'my-orders' && <CustomerOrders notify={notify} rows={dbData.orders} />}
         </div>
         <footer className="page-footer"><span>روی‌داد، حال خوب هر روز</span><span>نسخه آنلاین</span></footer>
       </main>
-      {modal && <CreateModal kind={modal} close={() => setModal(null)} submit={(message) => { setModal(null); notify(message) }} />}
+      {modal && <CreateModal kind={modal} close={() => setModal(null)} submit={handleCreate} />}
       {toast && <div className="toast"><span className="toast-check">✓</span>{toast}</div>}
     </div>
   )
