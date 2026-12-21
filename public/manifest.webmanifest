@@ -1,16 +1,16 @@
 {
-  "id": "/",
+  "id": "/Cafe-Roydad/",
   "name": "کافه روی‌داد",
   "short_name": "روی‌داد",
   "description": "سامانه مدیریت و سفارش کافه روی‌داد",
   "lang": "fa",
   "dir": "rtl",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "/Cafe-Roydad/",
+  "scope": "/Cafe-Roydad/",
   "display": "standalone",
   "background_color": "#f6f3ef",
   "theme_color": "#8e6748",
   "icons": [
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/Cafe-Roydad/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]
 }
