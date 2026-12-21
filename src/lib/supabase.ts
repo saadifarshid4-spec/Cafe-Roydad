@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+// This publishable key is intended for browser clients; RLS protects the database.
+const supabaseUrl = 'https://aubensrvvnzkewjitcaz.supabase.co'
+const supabasePublishableKey = 'sb_publishable_LeaGyiTqRv9GFqO2RfeHhQ_f7mo8_Oo'
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+export const supabase = createClient(supabaseUrl, supabasePublishableKey)
