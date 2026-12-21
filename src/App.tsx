@@ -133,7 +133,7 @@ function App() {
         <header className="topbar"><div className="topbar-heading"><button className="icon-button menu-toggle" aria-label="باز کردن منو" onClick={() => setMenuOpen(true)}><Icon name="grid" /></button><div className="breadcrumbs"><span>روی‌داد</span><b>/</b><strong>{title}</strong></div></div><div className="topbar-actions"><label className="search-box"><Icon name="search" size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جستجو در پنل..." aria-label="جستجو" /><kbd>⌘ K</kbd></label><button className="icon-button notification-button" aria-label="اعلان‌ها" onClick={() => notify('اعلان جدیدی ندارید')}><Icon name="bell" size={20} /><i /></button><span className="topbar-date">{new Date().toLocaleDateString('fa-IR')}</span></div></header>
         <div className="page-content">
           {dataLoading && <div style={{ color: '#8e6748', fontSize: 12, marginBottom: 12 }}>در حال دریافت اطلاعات ذخیره‌شده…</div>}
-          {page === 'dashboard' && <Dashboard role={role} setPage={setPage} period={selectedPeriod} setPeriod={setSelectedPeriod} notify={notify} data={dbData} />}
+          {page === 'dashboard' && <Dashboard role={role} setPage={setPage} period={selectedPeriod} setPeriod={setSelectedPeriod} notify={notify} data={dbData} onRefresh={refreshData} />}
           {page === 'products' && <Products query={query} onCreate={openCreate} notify={notify} rows={dbData.products} categories={dbData.categories} onRefresh={refreshData} customerMode={false} />}
           {page === 'categories' && <Categories onCreate={openCreate} notify={notify} rows={dbData.categories} products={dbData.products} onRefresh={refreshData} />}
           {page === 'tables' && <Tables notify={notify} rows={dbData.tables} onRefresh={refreshData} />}
@@ -190,17 +190,16 @@ function MetricCard({ label, value, change, icon, tone = 'brown', data }: { labe
   )
 }
 
-function Dashboard({role,setPage,period,setPeriod,notify,data}:{role:Role;setPage:(p:PageId)=>void;period:string;setPeriod:(p:string)=>void;notify:(m:string)=>void;data:{products:any[];categories:any[];orders:any[];inventory:any[]}}) {
+function Dashboard({role,setPage,period,setPeriod,notify,data,onRefresh}:{role:Role;setPage:(p:PageId)=>void;period:string;setPeriod:(p:string)=>void;notify:(m:string)=>void;data:{products:any[];categories:any[];orders:any[];inventory:any[]};onRefresh:()=>Promise<void>}) {
  const ordersToday=data.orders.filter(o=>new Date(o.created_at).toDateString()===new Date().toDateString());
  const sales=ordersToday.reduce((s,o)=>s+Number(o.total||0),0);
  const customers=new Set(ordersToday.map(o=>o.customer_id).filter(Boolean)).size;
  const items=ordersToday.flatMap(o=>o.order_items||[]);
- const top=Object.values(items.reduce((acc:any,item:any)=>{acc[item.product_name]=(acc[item.product_name]||0)+Number(item.quantity);return acc},{})).sort((a:any,b:any)=>b-a);
  const topNames=Object.entries(items.reduce((acc:any,item:any)=>{acc[item.product_name]=(acc[item.product_name]||0)+Number(item.quantity);return acc},{})).sort((a:any,b:any)=>b[1]-a[1]).slice(0,4);
  const low=data.inventory.filter(i=>Number(i.quantity)<=Number(i.min_quantity));
  const labels:Record<string,string>={pending:'ثبت شده',preparing:'در حال آماده‌سازی',ready:'آماده تحویل',completed:'تکمیل شده',cancelled:'لغو شده'};
  const greeting=role==='kitchen'?'صف آماده‌سازی آشپزخانه':role==='waiter'?'میز کار میزبان':'داشبورد مدیریت کافه';
- if(role==='customer')return <Products query="" onCreate={()=>notify('از منوی کافه انتخاب کنید.')} notify={notify} customerMode rows={data.products} categories={data.categories} onRefresh={async()=>{}}/>;
+ if(role==='customer')return <Products query="" onCreate={()=>notify('از منوی کافه انتخاب کنید.')} notify={notify} customerMode rows={data.products} categories={data.categories} onRefresh={onRefresh}/>;
  if(role==='kitchen')return <><PageHeading eyebrow="عملیات زنده" title={greeting} description="سفارش‌های منتظر آماده‌سازی."/><div className="kitchen-stats"><MetricCard label="در صف" value={String(data.orders.filter(o=>o.status==='pending'||o.status==='preparing').length)} change="سفارش باز" icon="receipt" data="M0 29 C15 24 18 27 31 16 S53 18 65 9 78 12 90 4"/><MetricCard label="آماده تحویل" value={String(data.orders.filter(o=>o.status==='ready').length)} change="منتظر میزبان" icon="coffee" tone="green" data="M0 24 C12 26 21 9 34 15 S52 27 62 12 78 11 90 4"/></div><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>شماره</th><th>اقلام</th><th>وضعیت</th><th>زمان</th></tr></thead><tbody>{data.orders.filter(o=>['pending','preparing','ready'].includes(o.status)).map(o=><tr key={o.id}><td>#{o.order_number}</td><td>{(o.order_items||[]).map((i:any)=>i.product_name+' × '+i.quantity).join('، ')}</td><td><Status state={labels[o.status]||o.status}/></td><td>{new Date(o.created_at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}</td></tr>)}</tbody></table></div></section></>;
  return <>
   <PageHeading eyebrow={new Date().toLocaleDateString('fa-IR')} title={greeting} description="آمار بر اساس سفارش‌ها و موجودی واقعی ثبت‌شده." action={<div className="period-picker"><button className="period-current" onClick={()=>setPeriod(period==='امروز'?'این هفته':'امروز')}>{period}<span>⌄</span></button></div>}/>
