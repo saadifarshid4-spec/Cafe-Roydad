@@ -203,7 +203,7 @@ function MetricCard({ label, value, change, icon, tone = 'brown', data }: { labe
 
 function Dashboard({role,setPage,period,setPeriod,notify,data,onRefresh}:{role:Role;setPage:(p:PageId)=>void;period:string;setPeriod:(p:string)=>void;notify:(m:string)=>void;data:{products:any[];categories:any[];orders:any[];inventory:any[]};onRefresh:()=>Promise<void>}) {
  const now=new Date();const periodStart=new Date(now);if(period==='این هفته')periodStart.setDate(now.getDate()-6);else periodStart.setHours(0,0,0,0);
- const ordersToday=data.orders.filter(o=>new Date(o.created_at)>=periodStart);
+ const ordersToday=data.orders.filter(o=>o.status!=='cancelled'&&new Date(o.created_at)>=periodStart);
  const sales=ordersToday.reduce((s,o)=>s+Number(o.total||0),0);
  const customers=new Set(ordersToday.map(o=>o.customer_id).filter(Boolean)).size;
  const items=ordersToday.flatMap(o=>o.order_items||[]);
@@ -270,7 +270,7 @@ function Expenses({onCreate,rows}:{onCreate:()=>void;rows:any[]}) {
 }
 function Reports({period,setPeriod,data}:{period:string;setPeriod:(p:string)=>void;data:{orders:any[];products:any[];categories:any[]}}) {
  const now=new Date();const start=new Date(now);if(period==='این هفته')start.setDate(now.getDate()-6);else if(period==='این ماه')start.setDate(1);else start.setHours(0,0,0,0);
- const rows=data.orders.filter(o=>new Date(o.created_at)>=start);const sales=rows.reduce((s,o)=>s+Number(o.total||0),0);const average=rows.length?sales/rows.length:0;const customerCount=new Set(rows.map(o=>o.customer_id).filter(Boolean)).size;
+ const rows=data.orders.filter(o=>o.status!=='cancelled'&&new Date(o.created_at)>=start);const sales=rows.reduce((s,o)=>s+Number(o.total||0),0);const average=rows.length?sales/rows.length:0;const customerCount=new Set(rows.map(o=>o.customer_id).filter(Boolean)).size;
  const popular=rows.flatMap(o=>o.order_items||[]).reduce((acc:any,item:any)=>{acc[item.product_name]=(acc[item.product_name]||0)+Number(item.quantity);return acc},{});
  const top=Object.entries(popular).sort((a:any,b:any)=>b[1]-a[1]).slice(0,6);
  const labels:Record<string,string>={pending:'ثبت شده',preparing:'در حال آماده‌سازی',ready:'آماده تحویل',completed:'تکمیل شده',cancelled:'لغو شده'};
