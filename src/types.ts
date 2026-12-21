@@ -11,6 +11,7 @@ export type PageId =
   | 'expenses'
   | 'reports'
   | 'employees'
+  | 'users'
   | 'attendance'
   | 'payroll'
   | 'settings'
